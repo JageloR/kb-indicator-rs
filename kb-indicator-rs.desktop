@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard Layout Indicator
+Comment=Keyboard layout indicator (Wayland) in the system tray
+Exec=/usr/local/bin/kb-indicator-rs
+Icon=input-keyboard
+Terminal=false
+Categories=Utility;
+X-LXQt-Need-Tray=true
+OnlyShowIn=LXQt;
