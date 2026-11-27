@@ -6,12 +6,12 @@ pkgdesc="Индикатор раскладки клавиатуры в сист�
 arch=('x86_64' 'aarch64')
 url="https://github.com/JageloR/kb-indicator-rs"
 license=('MIT')
-depends=('gcc-libs' 'libxkbcommon' 'fontconfig')
-optdepends=('ttf-dejavu: шрифт по умолчанию для иконки раскладки')
+depends=('gcc-libs' 'libxkbcommon')
+optdepends=('ttf-dejavu: шрифт по умолчанию для иконки раскладки' 'fontconfig: поиск шрифта по font.family через fc-match')
 makedepends=('cargo')
 install="${pkgname}.install"
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('1f1b07209abde3c6f04df060529ce8b6a61152c741529185bfe4e5a94b8ddb8b')
 
 prepare() {
   cd "${pkgname}-${pkgver}"
