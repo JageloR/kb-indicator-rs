@@ -11,7 +11,7 @@ optdepends=('ttf-dejavu: шрифт по умолчанию для иконки 
 makedepends=('cargo')
 install="${pkgname}.install"
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('7e4346a740094b4c327f5af2e0f26d7bb07f71f55161b73af0fd27728109f096')
 
 prepare() {
   cd "${pkgname}-${pkgver}"
