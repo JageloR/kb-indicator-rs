@@ -19,7 +19,7 @@ use xkbcommon::xkb;
 
 const DEFAULT_LAYOUT: &str = "English (US)";
 
-const USAGE: &str = "\
+const USAGE_RU: &str = "\
 kb-indicator-rs — индикатор раскладки клавиатуры в системном трее (Wayland)
 
 Использование:
@@ -36,6 +36,52 @@ kb-indicator-rs — индикатор раскладки клавиатуры �
 Второй экземпляр не запускается: программа держит блокировку
   $XDG_RUNTIME_DIR/kb-indicator-rs.lock и при занятости сразу выходит.
 ";
+
+const USAGE_EN: &str = "\
+kb-indicator-rs — keyboard layout indicator in the system tray (Wayland)
+
+Usage:
+  kb-indicator-rs [OPTIONS]
+
+Options:
+  -h, --help      show this help
+  -V, --version   show version
+
+Config (read at startup):
+  /etc/xdg/kb-indicator-rs/config.toml   — system-wide (first existing in XDG_CONFIG_DIRS)
+  ~/.config/kb-indicator-rs/config.toml  — user config, overrides the system one
+
+Only one instance runs: the program holds a lock on
+  $XDG_RUNTIME_DIR/kb-indicator-rs.lock and exits immediately if it is busy.
+";
+
+/// Справка на языке локали: русская только для русской локали, иначе английская.
+fn usage_text() -> &'static str {
+    if help_is_russian() {
+        USAGE_RU
+    } else {
+        USAGE_EN
+    }
+}
+
+fn help_is_russian() -> bool {
+    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .find(|value| !value.trim().is_empty())
+        .is_some_and(|value| is_russian_locale(&value))
+}
+
+/// Первый тег локали: `ru_RU.UTF-8` или `ru:en` → русский.
+fn is_russian_locale(value: &str) -> bool {
+    let first = value.split(':').next().unwrap_or("").trim();
+    let tag = first
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    tag == "ru" || tag.starts_with("ru_") || tag.starts_with("ru-")
+}
 
 /// Оттенок текста подбирается под фактический фон панели: собственная заливка
 /// иконки не рисуется, сквозь прозрачные пиксели виден фон самой панели.
@@ -1061,7 +1107,7 @@ async fn main() -> Result<()> {
         .skip(1)
         .any(|a| a == "-h" || a == "--help")
     {
-        print!("{USAGE}");
+        print!("{}", usage_text());
         return Ok(());
     }
 
@@ -1237,5 +1283,20 @@ mod qss_tests {
         );
         assert!(!clean.contains("хвост"), "строчный комментарий не удалён");
         assert!(clean.contains("#B"), "правило после // потеряно: {clean:?}");
+    }
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::*;
+
+    #[test]
+    fn russian_locale_detection() {
+        for value in ["ru", "ru_RU.UTF-8", "ru-RU", "ru:en", "RU_ru"] {
+            assert!(is_russian_locale(value), "{value} должен быть русским");
+        }
+        for value in ["", "C", "POSIX", "en_US.UTF-8", "be_BY.UTF-8", "uk_UA"] {
+            assert!(!is_russian_locale(value), "{value} не должен быть русским");
+        }
     }
 }

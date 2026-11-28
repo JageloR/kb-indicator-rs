@@ -1,128 +1,138 @@
 # kb-indicator-rs
 
-Индикатор текущей раскладки клавиатуры в системном трее (StatusNotifierItem)
-для LXQt / labwc на Wayland, написанный на Rust.
+Keyboard layout indicator in the system tray (StatusNotifierItem) for LXQt /
+labwc on Wayland, written in Rust.
 
-Документация, `--help` и подсказка трея — на русском языке.
+English | [Русский](README.ru.md)
 
-## Возможности
+Documentation: this page is the primary one; the Russian version is
+[README.ru.md](README.ru.md). `--help` is localized: Russian for Russian
+locales, English otherwise. The default tray tooltip is Russian and can be
+changed with `tooltip.template`.
 
-- Показывает текущую раскладку (RU / EN / UA и т.д.) буквенным значком в трее.
-- Цвет текста подбирается под фактический фон панели: тёмный на светлой теме,
-  светлый на тёмной.
+## Features
 
-## Требования
+- Shows the current layout (RU / EN / UA, etc.) as a short text icon in the
+  tray.
+- The text color follows the actual panel background: dark on light themes,
+  light on dark.
 
-- Rust 1.88+ (`rust-version` в `Cargo.toml`), для сборки — только toolchain.
-- Wayland-сессия с протоколами `wl_seat`/`wl_keyboard` и StatusNotifier
-  (трей-хост: `lxqt-panel`, `waybar` и т.п.).
-- Библиотеки: `libxkbcommon` (с поддержкой Wayland), `libwayland-client`
-  (пакет `wayland` в Arch), fontconfig (`fc-match`); fontdb — резервный
-  механизм поиска шрифтов, отдельной системной библиотекой не является.
-- Шрифт по умолчанию — DejaVu Sans: пакет `ttf-dejavu` (Arch) или
-  `fonts-dejavu-core` (Debian/Ubuntu).
+## Requirements
 
-## Скриншот
+- Rust 1.88+ (`rust-version` in `Cargo.toml`); building needs only the
+  toolchain.
+- A Wayland session with `wl_seat`/`wl_keyboard` and StatusNotifier
+  (tray host: `lxqt-panel`, `waybar`, etc.).
+- Libraries: `libxkbcommon` (with Wayland support), `libwayland-client`
+  (`wayland` package on Arch), fontconfig (`fc-match`); fontdb is a fallback
+  font lookup mechanism, not a separate system library.
+- Default font: DejaVu Sans — `ttf-dejavu` (Arch) or `fonts-dejavu-core`
+  (Debian/Ubuntu).
 
-![Индикатор раскладки в трее](docs/screenshot.png)
+## Screenshot
 
-В центре — индикатор текущей раскладки (`RU`), его цвет наследуется от темы
-панели; слева и справа — соседние значки панели.
+![Keyboard layout indicator in the system tray](docs/screenshot.png)
 
-## Ограничения
+In the center is the current layout indicator (`RU`); its color is inherited
+from the panel theme. The icons to the left and right are neighboring panel
+items.
 
-- Только Wayland: X11-сессия не поддерживается (`wl_seat`/`wl_keyboard`).
-- Иконка видна только при наличии StatusNotifier-хоста в панели.
-- `kb-indicator-rs.desktop` содержит `OnlyShowIn=LXQt;`, поэтому автозапуск
-  через XDG рассчитан на LXQt; на labwc/Waybar программу запускают из конфига
-  композитора.
-- Цвет из темы читается для LXQt (qss и палитра), Waybar и swaybar; для других
-  панелей остаются `color.mode = "auto"` или `"fixed"`.
-- Раскладка берётся из xkb-имён; для незнакомых раскладок короткое имя —
-  первые две буквы, переопределяется через `layout.aliases`.
-- Конфиг читается один раз при запуске; тема панели перечитывается раз в
-  `theme_refresh_secs` секунд.
+## Limitations
 
-## Определение цвета индикатора
+- Wayland only: X11 sessions are not supported (`wl_seat`/`wl_keyboard`).
+- The icon appears only when the panel provides a StatusNotifier host.
+- `kb-indicator-rs.desktop` contains `OnlyShowIn=LXQt;`, so XDG autostart is
+  intended for LXQt; on labwc/Waybar, start the program from the compositor
+  config.
+- Theme colors are read for LXQt (QSS and palette), Waybar and swaybar; other
+  panels can use `color.mode = "auto"` or `"fixed"`.
+- Layout names come from xkb; for unknown layouts the short name is the first
+  two letters, overridable via `layout.aliases`.
+- The config is read once at startup; the panel theme is re-read every
+  `theme_refresh_secs` seconds.
 
-Цвет индикатора наследуется из активной темы LXQt (панель рисует им свои
-надписи), а не выбирается «по контрасту к фону». Источник — файл `lxqt-panel.qss`
-темы в следующем порядке приоритета:
+## How the indicator color is chosen
 
-1. `color` в правиле `Plugin > QToolButton` — цвет текста кнопок плагинов
-   (трей/иконки);
-2. `color` в общем правиле `LXQtPanel { … }`;
-3. `color` в `LXQtPanel #BackgroundWidget { … }`;
-4. палитра темы `window_text_color` (WindowText).
+The indicator color is inherited from the active LXQt theme (the panel draws
+its labels with it) rather than picked "by contrast to the background". The
+source is the theme's `lxqt-panel.qss`, in this order of precedence:
 
-Токены `palette(...)` (например `palette(window)`) резолвятся из палитры темы.
+1. `color` in the `Plugin > QToolButton` rule — the text color of plugin
+   buttons (tray/icons);
+2. `color` in the general `LXQtPanel { … }` rule;
+3. `color` in `LXQtPanel #BackgroundWidget { … }`;
+4. the theme palette's `window_text_color` (WindowText).
 
-Активная тема — ключ `theme=<Имя>` в секции `[General]` файла
-`~/.config/lxqt/lxqt.conf`. Сама тема ищется в каталогах данных XDG:
-`~/.local/share/lxqt/themes/<Имя>/` и `…/usr/share/lxqt/themes/<Имя>/`
-(порядок как в `LXQtThemeData::findTheme` из liblxqt).
+`palette(...)` tokens (e.g. `palette(window)`) are resolved from the theme
+palette.
 
-> Если цвет шрифта не удаётся определить, используется резерв: фон панели
-> (`background-color` из `[panel1]` в `panel.conf`, затем палитра `window_color`)
-> и чёрный/белый индикатор по контрасту к нему.
+The active theme is the `theme=<Name>` key in the `[General]` section of
+`~/.config/lxqt/lxqt.conf`. The theme itself is looked up in XDG data
+directories: `~/.local/share/lxqt/themes/<Name>/` and
+`…/usr/share/lxqt/themes/<Name>/` (same order as `LXQtThemeData::findTheme`
+in liblxqt).
 
-## Повторный запуск
+> If the font color cannot be determined, a fallback is used: the panel
+> background (`background-color` from `[panel1]` in `panel.conf`, then the
+> `window_color` palette) and a black/white indicator chosen by contrast to
+> it.
 
-Программа держит блокировку `flock` на `$XDG_RUNTIME_DIR/kb-indicator-rs.lock`
-(если переменной нет — `<tmp>/kb-indicator-rs-<uid>.lock`). Второй экземпляр
-при занятой блокировке пишет в лог pid владельца и сразу выходит, поэтому
-ручной запуск поверх автозапуска не даёт двух иконок. Блокировку снимает ядро
-при завершении процесса — протухших lock-файлов не бывает. Если файл
-блокировки недоступен, программа работает без защиты от дублей и
-предупреждает об этом.
+## Single instance
 
-`kb-indicator-rs --help` печатает краткую справку.
+The program holds a `flock` on `$XDG_RUNTIME_DIR/kb-indicator-rs.lock`
+(without the variable — `<tmp>/kb-indicator-rs-<uid>.lock`). If the lock is
+busy, a second instance logs the owner's pid and exits immediately, so a
+manual start on top of autostart does not produce two icons. The kernel
+releases the lock when the process exits, so stale lock files do not exist.
+If the lock file is unavailable, the program runs without duplicate
+protection and warns about it.
 
-## Конфигурация
+`kb-indicator-rs --help` prints a short help.
 
-Настройки читаются из двух файлов TOML:
+## Configuration
 
-1. `/etc/xdg/kb-indicator-rs/config.toml` — системные значения по умолчанию
-   (или первый существующий файл из `XDG_CONFIG_DIRS`);
-2. `~/.config/kb-indicator-rs/config.toml` — пользовательские. Достаточно
-   указать только изменяемые ключи, остальные наследуются из системного файла;
-   вложенные секции (`[font]`, `[icon]` и т.д.) сливаются по ключам.
+Settings are read from two TOML files:
 
-Шрифт ищется так: `font.path`, затем `fc-match` по `font.family` и
-`font.style` (fontconfig, быстро), затем полный перебор через fontdb. Если
-заданного семейства нет, fontconfig подставит ближайший шрифт — в лог попадёт
-путь фактически загруженного файла.
+1. `/etc/xdg/kb-indicator-rs/config.toml` — system defaults (or the first
+   existing file from `XDG_CONFIG_DIRS`);
+2. `~/.config/kb-indicator-rs/config.toml` — user settings. Specify only the
+   keys you change; the rest are inherited from the system file; nested
+   sections (`[font]`, `[icon]`, etc.) are merged per key.
 
-Пример с комментариями — файл `config.toml` в репозитории. Неизвестный ключ
-или неверный тип значения — файл не применяется целиком (в лог пишется
-предупреждение), программа продолжает работу на остальных слоях и значениях
-по умолчанию. Конфиг читается один раз при запуске: после правки
-программу нужно перезапустить.
+The font is looked up as follows: `font.path`, then `fc-match` by
+`font.family` and `font.style` (fontconfig, fast), then a full scan via
+fontdb. If the requested family is missing, fontconfig substitutes the
+closest font — the log shows the path of the file actually loaded.
 
-Ключи:
+See `config.toml` in the repository for a commented example. An unknown key
+or a wrong value type makes the whole file ignored (a warning is logged);
+the program continues with the remaining layers and defaults. The config is
+read once at startup: restart the program after editing.
 
-| Ключ | По умолчанию | Смысл |
-|------|--------------|-------|
-| `theme_refresh_secs` | `10` | Интервал перечитывания темы панели, секунды; `0` — не перечитывать. |
-| `font.family` | `"DejaVu Sans"` | Семейство шрифта (fc-match, резерв — fontdb). |
+Keys:
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `theme_refresh_secs` | `10` | Panel theme refresh interval, seconds; `0` disables refresh. |
+| `font.family` | `"DejaVu Sans"` | Font family (fc-match, fontdb fallback). |
 | `font.style` | `"bold"` | `regular`, `bold`, `italic`, `bolditalic`. |
-| `font.path` | — | Явный `.ttf/.otf` (можно `~/…`), приоритетнее `family`. |
-| `font.scale` | `0.7` | Размер шрифта как доля от размера иконки, `0 < scale <= 2`. |
-| `icon.size` | `22` | Сторона иконки, px (8..512). |
-| `icon.background` | `"transparent"` | `"transparent"`, `"#rrggbb"` или `"#rgb"`. |
-| `color.mode` | `"theme"` | `theme` — цвет из темы панели, `auto` — чёрный/белый по контрасту с фоном, `fixed` — цвет из `fg`. |
-| `color.fg` | `"#ffffff"` | Цвет текста для `mode = "fixed"` (`#rrggbb` или `#rgb`). |
-| `layout.format` | `"{short}"` | Шаблон текста: `{short}` — короткое имя, `{full}` — имя из xkb. |
-| `layout.aliases` | — | Таблица замен: ключ — имя раскладки (`"Russian"`, `"English (US)"`) или её короткое имя (`"RU"`), регистр не важен. |
-| `tooltip.template` | `"Раскладка: {layout}"` | Подсказка; `{layout}` — текст из `layout.format`. |
+| `font.path` | — | Explicit `.ttf/.otf` (may start with `~/`); takes precedence over `family`. |
+| `font.scale` | `0.7` | Font size as a fraction of icon size, `0 < scale <= 2`. |
+| `icon.size` | `22` | Icon side, px (8..512). |
+| `icon.background` | `"transparent"` | `"transparent"`, `"#rrggbb"` or `"#rgb"`. |
+| `color.mode` | `"theme"` | `theme` — color from the panel theme, `auto` — black/white by background contrast, `fixed` — the `fg` color. |
+| `color.fg` | `"#ffffff"` | Text color for `mode = "fixed"` (`#rrggbb` or `#rgb`). |
+| `layout.format` | `"{short}"` | Text template: `{short}` — short name, `{full}` — xkb name. |
+| `layout.aliases` | — | Replacement table: key is the layout name (`"Russian"`, `"English (US)"`) or its short name (`"RU"`); case-insensitive. |
+| `tooltip.template` | `"Раскладка: {layout}"` | Tooltip; `{layout}` — the text from `layout.format`. |
 
-## Сборка
+## Building
 
 ```bash
 cargo build --release
 ```
 
-## Установка
+## Installation
 
 ```bash
 sudo install -Dm755 target/release/kb-indicator-rs /usr/local/bin/kb-indicator-rs
@@ -130,11 +140,11 @@ sudo install -Dm644 config.toml /etc/xdg/kb-indicator-rs/config.toml
 sudo install -Dm644 kb-indicator-rs.desktop /usr/local/share/applications/
 ```
 
-Без установки можно запускать прямо из `target/release/`. Автозапуск —
-`~/.config/autostart/kb-indicator-rs.desktop` (скопируйте файл из репозитория
-или создайте свой с теми же полями).
+You can also run it directly from `target/release/`. For autostart, copy
+`kb-indicator-rs.desktop` to `~/.config/autostart/` or create your own with
+the same fields.
 
-## Запуск
+## Running
 
 ```bash
 kb-indicator-rs
@@ -142,24 +152,25 @@ kb-indicator-rs --version
 kb-indicator-rs --help
 ```
 
-## Устройство кода
+## Code layout
 
-* `src/main.rs` — трей `ksni`, `wl_seat`/`wl_keyboard` + xkbcommon, отрисовка
-  иконки, единственный экземпляр (`flock`).
-* `src/config.rs` — чтение и слияние `config.toml` (XDG), проверка значений.
+* `src/main.rs` — `ksni` tray, `wl_seat`/`wl_keyboard` + xkbcommon, icon
+  rendering, single instance (`flock`).
+* `src/config.rs` — reading and merging `config.toml` (XDG), value validation.
 
-## Что проверено
+## What has been verified
 
-* `cargo test` — 15 тестов (слияние конфига, алиасы раскладок, цвета, BOM,
-  разбор qss без порчи UTF-8, вписывание длинного текста в иконку, единственный
-  экземпляр и отказ при недоступном lock-файле).
-* `cargo clippy --all-targets` — без предупреждений, `cargo fmt --check` — чисто.
-* Иконка в трее и цвет из активной темы проверены на живой сессии LXQt
+* `cargo test` — 16 tests (config merging, layout aliases, colors, BOM,
+  QSS parsing without breaking UTF-8, fitting long text into the icon,
+  localized help selection, single instance and failure on an unavailable
+  lock file).
+* `cargo clippy --all-targets` — no warnings, `cargo fmt --check` — clean.
+* The tray icon and active-theme color were verified in a live LXQt session
   (`docs/screenshot.png`).
 
-## Разработано с помощью ИИ
+## AI assistance
 
-Код и структура проекта созданы с участием **DeepSeek V4.1 Flash**, документация
-и план подготовки к публикации — с участием **GigaChat 3.5 MoA**. Весь
-сгенерированный код проверен запуском, покрыт тестами (`cargo test`),
-отформатирован (`cargo fmt`) и поддерживается вручную.
+The code and project structure were created with **DeepSeek V4.1 Flash**;
+the documentation and the publication plan — with **GigaChat 3.5 MoA**. All
+generated code was verified by running, covered by tests (`cargo test`),
+formatted (`cargo fmt`) and is maintained manually.

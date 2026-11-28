@@ -1,76 +1,84 @@
 # Changelog
 
-Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
-версии — по [Semantic Versioning](https://semver.org/lang/ru/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project follows [Semantic Versioning](https://semver.org/).
+
+English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+### Added
+
+- English `README.md` and `CHANGELOG.md` are now the primary documentation;
+  the Russian versions are kept as `README.ru.md` and `CHANGELOG.ru.md`.
+- `--help` is localized: Russian for Russian locales (`LANGUAGE`, `LC_ALL`,
+  `LC_MESSAGES`, `LANG`), English otherwise.
+
 ## [0.1.1] - 2026-11-27
 
-### Исправлено
+### Fixed
 
-- `kb-indicator-rs.desktop`: `Exec=kb-indicator-rs` вместо абсолютного
-  `/usr/local/bin/kb-indicator-rs` — автозапуск из пакета работает при
-  установке бинарника в `/usr/bin`.
-- Тест вписывания текста берёт любой системный шрифт и пропускается с
-  сообщением только в окружении без шрифтов (сборочный chroot), а не падает.
+- `kb-indicator-rs.desktop`: `Exec=kb-indicator-rs` instead of the absolute
+  `/usr/local/bin/kb-indicator-rs` — autostart from the package works when
+  the binary is installed into `/usr/bin`.
+- The text-fitting test picks any system font and is skipped with a message
+  only in an environment without fonts (build chroot) instead of failing.
 
 ## [0.1.0] - 2026-11-26
 
-### Изменено
+### Changed
 
-- Поиск шрифта по `font.family`/`font.style` начинается с `fc-match`
-  (fontconfig, отвечает из кэша); fontdb остаётся резервом, если `fc-match`
-  недоступен. Запуск ускорен с ~4 с до ~0,1 с: раньше fontdb разбирал все
-  шрифты системы при каждом старте.
+- Font lookup by `font.family`/`font.style` now starts with `fc-match`
+  (fontconfig, answers from cache); fontdb remains a fallback when `fc-match`
+  is unavailable. Startup is faster: ~4 s → ~0.1 s, because fontdb used to
+  parse every system font on each start.
 
-### Исправлено
+### Fixed
 
-- `theme_refresh_secs`, записанный после любого заголовка `[секция]`, а не
-  только после `[tooltip]`, больше не ломает разбор: ключ извлекается из
-  любой секции.
-- Длинный текст иконки (`layout.format` с `{full}`, свои алиасы) уменьшается
-  по ширине, а не обрезается краем.
-- Файл конфигурации с BOM в начале читается нормально.
-- `layout.aliases` не срабатывал для ключей вроде `"us"`: имя раскладки в xkb —
-  `"English (US)"`. Теперь алиас ищется по полному имени, по короткому имени
-  (`"EN"`) и без учёта регистра.
-- Неверное значение `icon.background` больше не сбрасывает цвет, заданный
-  системным файлом.
-- `font.scale = 0` отклоняется: раньше он делал текст иконки невидимым.
-- Системный конфиг ищется как первый существующий файл из `XDG_CONFIG_DIRS`,
-  а не как первый каталог переменной.
-- `font.path` понимает `~/`.
-- Разбор QSS больше не искажает не-ASCII символы вне комментариев.
+- `theme_refresh_secs` written after any `[section]` heading, not only after
+  `[tooltip]`, no longer breaks parsing: the key is extracted from any section.
+- Long icon text (`layout.format` with `{full}`, custom aliases) is scaled
+  down by width instead of being clipped at the edge.
+- A config file with a UTF-8 BOM at the start is parsed normally.
+- `layout.aliases` did not work for keys like `"us"`: the xkb layout name is
+  `"English (US)"`. The alias is now looked up by full name, by short name
+  (`"EN"`), and case-insensitively.
+- An invalid `icon.background` value no longer resets the color set by the
+  system file.
+- `font.scale = 0` is rejected: it used to make the icon text invisible.
+- The system config is looked up as the first existing file from
+  `XDG_CONFIG_DIRS`, not as the first directory of the variable.
+- `font.path` understands `~/`.
+- QSS parsing no longer corrupts non-ASCII characters outside comments.
 
-### Добавлено
+### Added
 
-- Индикатор текущей раскладки клавиатуры в системном трее (StatusNotifier)
-  для Wayland.
-- Цвет индикатора из активной темы LXQt (qss и палитра), с резервом по
-  контрасту к фону панели (LXQt, Waybar, swaybar).
-- Периодическое перечитывание темы панели.
-- Защита от дублей: `flock` на `$XDG_RUNTIME_DIR/kb-indicator-rs.lock`,
-  второй экземпляр выходит с сообщением о pid владельца.
-- Флаг `--help` с краткой справкой и путями конфига.
-- Флаг `--version`/`-V`: печатает имя и версию программы из `Cargo.toml`.
-- `font.path` обрезает пробелы по краям.
-- Цвета в конфиге принимаются и в короткой записи `#rgb`.
-- Конфигурационный файл `config.toml`: системный
-  `/etc/xdg/kb-indicator-rs/config.toml` плюс пользовательский
-  `~/.config/kb-indicator-rs/config.toml`. Пользовательский файл
-  переопределяет только указанные в нём ключи; неизвестный ключ даёт
-  предупреждение и не мешает запуску.
-- Настройки шрифта: `family`, `style` (regular/bold/italic/bolditalic),
-  `path` (явный файл шрифта, приоритетнее поиска) и `scale` — доля от размера
-  иконки. Поиск шрифта по семейству и начертанию выполняется через fontdb.
-- Настройки иконки: `size` (8..512 px) и `background` (`transparent` или
+- Keyboard layout indicator in the system tray (StatusNotifier) for Wayland.
+- Indicator color from the active LXQt theme (QSS and palette), with a
+  contrast-based fallback to the panel background (LXQt, Waybar, swaybar).
+- Periodic re-reading of the panel theme.
+- Duplicate protection: `flock` on `$XDG_RUNTIME_DIR/kb-indicator-rs.lock`;
+  a second instance exits with the owner's pid.
+- `--help` flag with a short help and config paths.
+- `--version`/`-V` flag: prints the program name and version from `Cargo.toml`.
+- `font.path` trims surrounding whitespace.
+- Config colors accept the short `#rgb` form.
+- `config.toml`: system `/etc/xdg/kb-indicator-rs/config.toml` plus user
+  `~/.config/kb-indicator-rs/config.toml`. The user file overrides only the
+  keys it specifies; an unknown key produces a warning and does not prevent
+  startup.
+- Font settings: `family`, `style` (regular/bold/italic/bolditalic), `path`
+  (explicit font file, takes precedence over lookup) and `scale` — a fraction
+  of the icon size. Family/style lookup uses fontdb.
+- Icon settings: `size` (8..512 px) and `background` (`transparent` or
   `#rrggbb`).
-- Настройки цвета: `mode` — `theme` (из темы панели), `auto` (чёрный/белый
-  по контрасту с фоном) или `fixed` (`fg`).
-- Формат текста индикатора `layout.format` (`{short}`, `{full}`) и замены
-  коротких имён `layout.aliases`.
-- Шаблон подсказки `tooltip.template` (`{layout}`).
-- Интервал перечитывания темы панели `theme_refresh_secs` (по умолчанию 10
-  секунд, 0 — отключить).
-- Пример конфигурации `config.toml` с комментариями.
+- Color settings: `mode` — `theme` (from the panel theme), `auto`
+  (black/white by background contrast) or `fixed` (`fg`).
+- Indicator text format `layout.format` (`{short}`, `{full}`) and short-name
+  replacements `layout.aliases`.
+- Tooltip template `tooltip.template` (`{layout}`).
+- Panel theme refresh interval `theme_refresh_secs` (default 10 seconds,
+  0 disables).
+- Commented example config `config.toml`.
