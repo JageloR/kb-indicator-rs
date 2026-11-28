@@ -104,10 +104,11 @@ The font is looked up as follows: `font.path`, then `fc-match` by
 fontdb. If the requested family is missing, fontconfig substitutes the
 closest font — the log shows the path of the file actually loaded.
 
-See `config.toml` in the repository for a commented example. An unknown key
-or a wrong value type makes the whole file ignored (a warning is logged);
-the program continues with the remaining layers and defaults. The config is
-read once at startup: restart the program after editing.
+See `config.toml` in the repository for a commented example (comments in
+English; key descriptions are in this README and in `README.ru.md`). An
+unknown key or a wrong value type makes the whole file ignored (a warning is
+logged); the program continues with the remaining layers and defaults. The
+config is read once at startup: restart the program after editing.
 
 Keys:
 

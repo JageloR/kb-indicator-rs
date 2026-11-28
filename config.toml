@@ -1,47 +1,43 @@
-# kb-indicator-rs — пример конфигурации.
+# kb-indicator-rs — example configuration.
 #
-# Установленный по умолчанию файл `/etc/xdg/kb-indicator-rs/config.toml`
-# действует для всех пользователей. Свои настройки кладите в
-# `~/.config/kb-indicator-rs/config.toml`: там достаточно указать только те
-# ключи, которые хотите изменить, остальные возьмутся отсюда.
+# Docs: README.md (EN)   https://github.com/JageloR/kb-indicator-rs/blob/main/README.md
+#       README.ru.md (RU) https://github.com/JageloR/kb-indicator-rs/blob/main/README.ru.md
 #
-# Конфиг читается один раз при запуске. После правки перезапустите программу.
+# Copy only the keys you want to override into
+# ~/.config/kb-indicator-rs/config.toml; the rest are inherited.
+# The file is read once at startup: restart the program after editing.
 
-# Как часто перечитывать тему панели, в секундах. 0 — не перечитывать.
+# Panel theme refresh interval, seconds (0 — never refresh).
 theme_refresh_secs = 10
 
 [font]
-# Семейство шрифта. Ищется через fontconfig-базу (fontdb).
+# Font family (fc-match, fontdb fallback).
 family = "DejaVu Sans"
-# Начертание: regular | bold | italic | bolditalic
+# regular | bold | italic | bolditalic
 style = "bold"
-# Явный путь к .ttf/.otf (можно начинать с "~/"). Если задан — family и style
-# игнорируются; если файл не читается, остаётся поиск по family.
+# Explicit .ttf/.otf (may start with ~/); overrides family/style.
 path = ""
-# Размер шрифта как доля от размера иконки (0 < scale <= 2).
+# Font size as a fraction of the icon size (0 < scale <= 2).
 scale = 0.7
 
 [icon]
-# Сторона иконки в пикселях (8..512).
+# Icon side in pixels (8..512).
 size = 22
-# "transparent" — сквозь иконку виден фон панели, либо цвет "#rrggbb"/"#rgb".
+# "transparent" or "#rrggbb" / "#rgb".
 background = "transparent"
 
 [color]
-# theme — цвет из темы панели (по умолчанию),
-# auto  — чёрный/белый по контрасту с фоном панели,
-# fixed — всегда цвет из fg.
+# theme — from the panel theme; auto — black/white by background contrast;
+# fixed — always fg.
 mode = "theme"
 fg = "#ffffff"
 
 [layout]
-# {short} — короткое имя раскладки, {full} — как в xkb, например "English (US)".
+# {short} — short layout name; {full} — xkb layout name.
 format = "{short}"
-# Переопределение короткого имени. Ключ — имя раскладки из xkb ("Russian",
-# "English (US)") или уже вычисленное короткое имя ("RU", "EN"); регистр не важен.
+# Override short names; keys are xkb names or computed short names.
 aliases = { "Russian" = "RU", "English (US)" = "EN" }
 
 [tooltip]
-# Подсказка при наведении; {layout} подставляет текст из [layout].
+# Tooltip text; {layout} is replaced with the value from [layout].
 template = "Раскладка: {layout}"
-

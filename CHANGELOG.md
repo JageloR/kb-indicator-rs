@@ -7,6 +7,13 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-28
+
+### Changed
+
+- `config.toml`: comments are now in English, shortened, with links to
+  `README.md` and `README.ru.md`; key descriptions live in the READMEs.
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
