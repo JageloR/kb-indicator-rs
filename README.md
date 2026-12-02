@@ -8,7 +8,8 @@ English | [Русский](README.ru.md)
 Documentation: this page is the primary one; the Russian version is
 [README.ru.md](README.ru.md). `--help` is localized: Russian for Russian
 locales, English otherwise. The default tray tooltip is Russian and can be
-changed with `tooltip.template`.
+changed with `tooltip.template`. The design decisions and the reasons behind
+them are described in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Features
 
@@ -48,8 +49,8 @@ items.
   panels can use `color.mode = "auto"` or `"fixed"`.
 - Layout names come from xkb; for unknown layouts the short name is the first
   two letters, overridable via `layout.aliases`.
-- The config is read once at startup; the panel theme is re-read every
-  `theme_refresh_secs` seconds.
+- The config is read once at startup; the panel theme is re-read on file
+  changes (inotify) and on `SIGHUP`.
 
 ## How the indicator color is chosen
 
@@ -76,6 +77,18 @@ in liblxqt).
 > background (`background-color` from `[panel1]` in `panel.conf`, then the
 > `window_color` palette) and a black/white indicator chosen by contrast to
 > it.
+
+The theme is watched, not polled: a change to `lxqt.conf`, the panel QSS, the
+palette, `waybar/style.css` or `sway/bar` triggers a re-read, and the icon is
+redrawn only if the color actually changed. `SIGHUP` re-reads the theme
+manually:
+
+```bash
+kill -HUP "$(pidof kb-indicator-rs)"
+```
+
+`theme_recheck = true` additionally re-reads the theme before every layout
+update, for setups where the hook cannot see the theme files.
 
 ## Single instance
 
@@ -108,13 +121,15 @@ See `config.toml` in the repository for a commented example (comments in
 English; key descriptions are in this README and in `README.ru.md`). An
 unknown key or a wrong value type makes the whole file ignored (a warning is
 logged); the program continues with the remaining layers and defaults. The
-config is read once at startup: restart the program after editing.
+config is read once at startup: restart the program after editing. The old
+`theme_refresh_secs` key is accepted but ignored — the timer was removed, and
+the key is not treated as unknown so that an old config is not rejected.
 
 Keys:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `theme_refresh_secs` | `10` | Panel theme refresh interval, seconds; `0` disables refresh. |
+| `theme_recheck` | `false` | Re-read the panel theme before every layout update; otherwise the theme is refreshed by the file hook and `SIGHUP`. |
 | `font.family` | `"DejaVu Sans"` | Font family (fc-match, fontdb fallback). |
 | `font.style` | `"bold"` | `regular`, `bold`, `italic`, `bolditalic`. |
 | `font.path` | — | Explicit `.ttf/.otf` (may start with `~/`); takes precedence over `family`. |
@@ -137,13 +152,31 @@ cargo build --release
 
 ```bash
 sudo install -Dm755 target/release/kb-indicator-rs /usr/local/bin/kb-indicator-rs
-sudo install -Dm644 config.toml /etc/xdg/kb-indicator-rs/config.toml
+sudo install -Dm644 config.toml /etc/xdg/kb-indicator-rs/config.toml.example
 sudo install -Dm644 kb-indicator-rs.desktop /usr/local/share/applications/
 ```
+
+The file is installed as an example, not as a live config: the built-in
+values already match it. Copy only the keys you change into
+`~/.config/kb-indicator-rs/config.toml`.
 
 You can also run it directly from `target/release/`. For autostart, copy
 `kb-indicator-rs.desktop` to `~/.config/autostart/` or create your own with
 the same fields.
+
+## AUR package
+
+```bash
+yay -S kb-indicator-rs
+```
+
+The package installs the binary to `/usr/bin`, autostart to
+`/etc/xdg/autostart/kb-indicator-rs.desktop` and the config example to
+`/etc/xdg/kb-indicator-rs/config.toml.example`. The package does not create
+`config.toml` itself: the built-in values match the example, and a user config
+in `~/.config/kb-indicator-rs/config.toml` overrides only the keys it sets.
+`README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md` and `DESIGN.md`
+are installed under `/usr/share/doc/kb-indicator-rs/`.
 
 ## Running
 
@@ -158,13 +191,15 @@ kb-indicator-rs --help
 * `src/main.rs` — `ksni` tray, `wl_seat`/`wl_keyboard` + xkbcommon, icon
   rendering, single instance (`flock`).
 * `src/config.rs` — reading and merging `config.toml` (XDG), value validation.
+* `src/theme_watch.rs` — inotify hook for the theme files.
 
 ## What has been verified
 
-* `cargo test` — 16 tests (config merging, layout aliases, colors, BOM,
-  QSS parsing without breaking UTF-8, fitting long text into the icon,
-  localized help selection, single instance and failure on an unavailable
-  lock file).
+* `cargo test` — 19 tests (config merging, the example config matching the
+  defaults, the legacy `theme_refresh_secs` key being ignored, layout aliases,
+  colors, BOM, QSS parsing without breaking UTF-8, fitting long text into the
+  icon, the inotify theme hook, localized help selection, single instance and
+  failure on an unavailable lock file).
 * `cargo clippy --all-targets` — no warnings, `cargo fmt --check` — clean.
 * The tray icon and active-theme color were verified in a live LXQt session
   (`docs/screenshot.png`).

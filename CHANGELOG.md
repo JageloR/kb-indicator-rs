@@ -7,6 +7,30 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-02
+
+### Added
+
+- The theme is updated on events: an inotify hook watches the LXQt, Waybar and
+  swaybar theme files, and `SIGHUP` re-reads the theme manually. The icon is
+  redrawn only if the colour actually changed.
+- `theme_recheck` (off by default) — re-read the panel theme before every
+  layout update.
+- `docs/DESIGN.md` — why the program is built this way (events, icon, colour,
+  config layers, font lookup).
+
+### Changed
+
+- The panel theme is no longer polled: the timer and `theme_refresh_secs` are
+  gone, so there is no delay and no idle wake-up.
+- README: described the theme hook and the `theme_recheck` key, added the AUR
+  package section.
+
+### Removed
+
+- `theme_refresh_secs`: an old config with the key is not rejected — it is
+  accepted and ignored.
+
 ## [0.1.3] - 2026-11-28
 
 ### Changed

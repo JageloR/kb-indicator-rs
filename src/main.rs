@@ -1,4 +1,5 @@
 mod config;
+mod theme_watch;
 
 use ab_glyph::{FontArc, PxScale};
 use anyhow::{Context, Result};
@@ -7,7 +8,6 @@ use image::{ImageBuffer, Rgba, RgbaImage};
 use imageproc::drawing::{draw_text_mut, text_size};
 use ksni::{Tray, TrayMethods};
 use std::sync::OnceLock;
-use std::time::Duration;
 use tokio::sync::mpsc;
 use tracing::{debug, info, warn};
 use wayland_client::{
@@ -848,6 +848,31 @@ fn theme_foreground() -> Rgba<u8> {
     }
 }
 
+/// Каталоги, из которых берётся цвет иконки. Наблюдаем каталоги, а не файлы:
+/// редакторы сохраняют тему через временный файл и `rename`, после чего
+/// наблюдение за конкретным файлом потерялось бы. Список пуст для `fixed`:
+/// цвет не зависит от темы.
+fn theme_watch_dirs(mode: ColorMode) -> Vec<std::path::PathBuf> {
+    if mode == ColorMode::Fixed {
+        return Vec::new();
+    }
+    let mut dirs = vec![
+        config_path("lxqt"),
+        config_path("waybar"),
+        config_path("sway"),
+    ];
+    if let Some(dir) = lxqt_theme_panel_qss().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        dirs.push(dir);
+    }
+    if let Some(dir) = lxqt_theme_palette_file().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        dirs.push(dir);
+    }
+    dirs.retain(|p| p.is_dir());
+    dirs.sort();
+    dirs.dedup();
+    dirs
+}
+
 fn to_argb32_be(img: &RgbaImage) -> Vec<u8> {
     let mut out = Vec::with_capacity((img.width() * img.height() * 4) as usize);
     for p in img.pixels() {
@@ -1132,10 +1157,10 @@ async fn main() -> Result<()> {
     let (layout_tx, mut layout_rx) = mpsc::channel::<String>(32);
 
     let cfg = config::load();
-    let refresh = cfg.theme_refresh_secs;
-    let refresh_mode = cfg.color.mode;
+    let recheck = cfg.theme_recheck;
     let foreground = icon_foreground(&cfg);
     let theme_cfg = cfg.clone();
+    let layout_cfg = cfg.clone();
     let tray = KeyboardIndicator {
         current_layout_full: DEFAULT_LAYOUT.to_string(),
         foreground,
@@ -1143,33 +1168,37 @@ async fn main() -> Result<()> {
     };
     let handle = tray.spawn().await?;
 
-    // Периодически перечитываем тему панели: при смене светлой/тёмной темы
-    // цвет текста иконки пересчитывается автоматически.
-    // Интервал задаётся `theme_refresh_secs` в конфиге; 0 отключает опрос.
-    if refresh > 0 && refresh_mode != ColorMode::Fixed {
-        let refresh = Duration::from_secs(refresh);
-        let theme_handle = handle.clone();
-        tokio::spawn(async move {
-            let mut current = icon_foreground(&theme_cfg);
-            loop {
-                tokio::time::sleep(refresh).await;
-                let next = icon_foreground(&theme_cfg);
-                if next != current {
-                    info!("Panel background changed, updating icon foreground");
-                    current = next;
-                    theme_handle
-                        .update(|tray: &mut KeyboardIndicator| {
-                            tray.foreground = next;
-                        })
-                        .await;
-                }
+    // Тема меняется по событию: inotify на каталоги темы и SIGHUP для ручного
+    // перечитывания. Таймера нет, поэтому иконка и реальный цвет не расходятся.
+    let (theme_tx, mut theme_rx) = mpsc::channel::<()>(8);
+    let theme_mode = theme_cfg.color.mode;
+    theme_watch::spawn(move || theme_watch_dirs(theme_mode), {
+        let tx = theme_tx.clone();
+        move || {
+            let _ = tx.try_send(());
+        }
+    });
+    let theme_handle = handle.clone();
+    let theme_task_cfg = theme_cfg.clone();
+    tokio::spawn(async move {
+        let mut current = icon_foreground(&theme_task_cfg);
+        while theme_rx.recv().await.is_some() {
+            let next = icon_foreground(&theme_task_cfg);
+            if next != current {
+                info!("Panel theme changed, updating icon foreground");
+                current = next;
+                theme_handle
+                    .update(move |tray: &mut KeyboardIndicator| {
+                        tray.foreground = next;
+                    })
+                    .await;
             }
-        });
-    }
+        }
+    });
 
     // КРИТИЧНО: блокирующий цикл Wayland выносим в отдельный поток,
     // чтобы он не голодал рантайм `current_thread`.
-    let wayland_handle = tokio::task::spawn_blocking(move || {
+    let mut wayland_handle = tokio::task::spawn_blocking(move || {
         if let Err(e) = wayland_listener(layout_tx) {
             eprintln!("Wayland listener error: {}", e);
         }
@@ -1179,20 +1208,36 @@ async fn main() -> Result<()> {
     tokio::spawn(async move {
         while let Some(new_layout) = layout_rx.recv().await {
             info!("Updating tray to layout: {}", new_layout);
+            // theme_recheck: перечитать тему перед объявлением состояния.
+            let fg = recheck.then(|| icon_foreground(&layout_cfg));
             tray_handle
-                .update(|tray: &mut KeyboardIndicator| {
+                .update(move |tray: &mut KeyboardIndicator| {
+                    if let Some(fg) = fg {
+                        tray.foreground = fg;
+                    }
                     tray.current_layout_full = new_layout;
                 })
                 .await;
         }
     });
 
-    tokio::select! {
-        _ = wayland_handle => {
-            warn!("Wayland listener task finished unexpectedly");
-        }
-        _ = tokio::signal::ctrl_c() => {
-            info!("Shutdown signal received");
+    let mut sighup = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup())
+        .context("не удалось подписаться на SIGHUP")?;
+
+    loop {
+        tokio::select! {
+            _ = &mut wayland_handle => {
+                warn!("Wayland listener task finished unexpectedly");
+                break;
+            }
+            _ = tokio::signal::ctrl_c() => {
+                info!("Shutdown signal received");
+                break;
+            }
+            _ = sighup.recv() => {
+                info!("SIGHUP: перечитываю тему");
+                let _ = theme_tx.try_send(());
+            }
         }
     }
 

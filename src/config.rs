@@ -10,19 +10,17 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use tracing::{info, warn};
 
-const DEFAULT_THEME_REFRESH: u64 = 10;
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub font: Font,
     pub icon: Icon,
     pub color: Color,
     pub layout: Layout,
     pub tooltip: Tooltip,
-    pub theme_refresh_secs: u64,
+    pub theme_recheck: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Font {
     pub family: String,
     pub style: FontStyle,
@@ -38,13 +36,13 @@ pub enum FontStyle {
     BoldItalic,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Icon {
     pub size: u32,
     pub background: Option<(u8, u8, u8)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Color {
     pub mode: ColorMode,
     pub fg: (u8, u8, u8),
@@ -57,13 +55,13 @@ pub enum ColorMode {
     Fixed,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
     pub format: String,
     pub aliases: HashMap<String, String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tooltip {
     pub template: String,
 }
@@ -92,7 +90,7 @@ impl Default for Config {
             tooltip: Tooltip {
                 template: "Раскладка: {layout}".into(),
             },
-            theme_refresh_secs: DEFAULT_THEME_REFRESH,
+            theme_recheck: false,
         }
     }
 }
@@ -196,7 +194,7 @@ pub fn load() -> Config {
     cfg
 }
 
-fn read_patch(path: &std::path::Path) -> Result<Option<(Patch, Option<u64>)>> {
+fn read_patch(path: &std::path::Path) -> Result<Option<(Patch, Option<bool>)>> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -208,19 +206,22 @@ fn read_patch(path: &std::path::Path) -> Result<Option<(Patch, Option<u64>)>> {
     // Корневой ключ, написанный ниже любого заголовка `[секция]`, TOML относит
     // в эту секцию и разбор падает на «unknown field», хотя пользователь имел
     // в виду корень. Достаём его откуда бы он ни оказался.
-    let refresh = match take_key(&mut doc, "theme_refresh_secs") {
-        Some(toml::Value::Integer(v)) if v >= 0 => Some(v as u64),
+    let recheck = match take_key(&mut doc, "theme_recheck") {
+        Some(toml::Value::Boolean(v)) => Some(v),
         Some(_) => {
-            warn!("theme_refresh_secs: ожидается целое число секунд >= 0");
+            warn!("theme_recheck: ожидается true или false");
             None
         }
         None => None,
     };
+    // Опрос темы по таймеру убран, ключ оставлен только ради старых конфигов:
+    // неизвестный ключ отбросил бы файл целиком, а так он молча игнорируется.
+    let _ = take_key(&mut doc, "theme_refresh_secs");
     let patch: Patch = doc
         .try_into()
         .context("неизвестный ключ или неверный тип значения")?;
     info!("Loaded config from {}", path.display());
-    Ok(Some((patch, refresh)))
+    Ok(Some((patch, recheck)))
 }
 
 /// Забирает ключ из корня таблицы или из любой вложенной секции.
@@ -236,9 +237,9 @@ fn take_key(doc: &mut toml::Table, key: &str) -> Option<toml::Value> {
     doc.remove(key)
 }
 
-fn apply(cfg: &mut Config, p: Patch, theme_refresh_secs: Option<u64>) {
-    if let Some(v) = theme_refresh_secs {
-        cfg.theme_refresh_secs = v;
+fn apply(cfg: &mut Config, p: Patch, theme_recheck: Option<bool>) {
+    if let Some(v) = theme_recheck {
+        cfg.theme_recheck = v;
     }
     if let Some(f) = p.font {
         if let Some(v) = f.family {
@@ -407,7 +408,20 @@ mod tests {
         apply(&mut cfg, Patch::default(), None);
         assert_eq!(cfg.font.family, "DejaVu Sans");
         assert_eq!(cfg.icon.size, 22);
-        assert_eq!(cfg.theme_refresh_secs, 10);
+        assert!(!cfg.theme_recheck);
+    }
+
+    /// Пример config.toml в репозитории должен повторять встроенные значения:
+    /// пакет ставит его как .example, и расхождение делало бы документацию ложной.
+    #[test]
+    fn example_config_matches_defaults() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("config.toml");
+        let (patch, recheck) = read_patch(&path)
+            .expect("пример разбирается")
+            .expect("config.toml в корне проекта");
+        let mut cfg = Config::default();
+        apply(&mut cfg, patch, recheck);
+        assert_eq!(cfg, Config::default(), "{}", path.display());
     }
 
     #[test]
@@ -421,17 +435,17 @@ mod tests {
     }
 
     #[test]
-    fn refresh_key_after_sections_goes_to_root() {
+    fn recheck_key_after_sections_goes_to_root() {
         let dir = std::env::temp_dir().join("kb-indicator-cfg-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(
             &path,
-            "[tooltip]\ntemplate = \"x {layout}\"\n\ntheme_refresh_secs = 0\n",
+            "[tooltip]\ntemplate = \"x {layout}\"\n\ntheme_recheck = true\n",
         )
         .unwrap();
-        let (_, refresh) = read_patch(&path).unwrap().unwrap();
-        assert_eq!(refresh, Some(0));
+        let (_, recheck) = read_patch(&path).unwrap().unwrap();
+        assert_eq!(recheck, Some(true));
         std::fs::remove_file(&path).ok();
     }
 
@@ -456,17 +470,32 @@ mod tests {
     }
 
     #[test]
-    fn refresh_key_inside_font_section_goes_to_root() {
+    fn recheck_key_inside_font_section_goes_to_root() {
         let dir = std::env::temp_dir().join("kb-indicator-cfg-test2");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(
             &path,
-            "[font]\nfamily = \"DejaVu Sans\"\n\ntheme_refresh_secs = 5\n",
+            "[font]\nfamily = \"DejaVu Sans\"\n\ntheme_recheck = true\n",
         )
         .unwrap();
-        let (_, refresh) = read_patch(&path).unwrap().unwrap();
-        assert_eq!(refresh, Some(5));
+        let (_, recheck) = read_patch(&path).unwrap().unwrap();
+        assert_eq!(recheck, Some(true));
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// Ключ убран вместе с таймером, но старый конфиг не должен отбрасываться.
+    #[test]
+    fn legacy_theme_refresh_secs_is_ignored() {
+        let dir = std::env::temp_dir().join("kb-indicator-cfg-legacy");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "theme_refresh_secs = 10\n[icon]\nsize = 24\n").unwrap();
+        let (patch, recheck) = read_patch(&path).expect("старый ключ не мешает").unwrap();
+        let mut cfg = Config::default();
+        apply(&mut cfg, patch, recheck);
+        assert_eq!(cfg.icon.size, 24);
+        assert!(!cfg.theme_recheck);
         std::fs::remove_file(&path).ok();
     }
 

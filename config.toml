@@ -7,8 +7,10 @@
 # ~/.config/kb-indicator-rs/config.toml; the rest are inherited.
 # The file is read once at startup: restart the program after editing.
 
-# Panel theme refresh interval, seconds (0 — never refresh).
-theme_refresh_secs = 10
+# Re-read the panel theme before every layout update. Off by default: the
+# theme is read at startup and refreshed by the file-change hook (inotify)
+# and SIGHUP; enable this only if the hook does not see your theme files.
+theme_recheck = false
 
 [font]
 # Font family (fc-match, fontdb fallback).
@@ -36,7 +38,7 @@ fg = "#ffffff"
 # {short} — short layout name; {full} — xkb layout name.
 format = "{short}"
 # Override short names; keys are xkb names or computed short names.
-aliases = { "Russian" = "RU", "English (US)" = "EN" }
+# aliases = { "Russian" = "RU", "English (US)" = "EN" }
 
 [tooltip]
 # Tooltip text; {layout} is replaced with the value from [layout].
