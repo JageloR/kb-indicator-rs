@@ -7,6 +7,30 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-09
+
+### Changed
+
+- Theme/QSS/palette parsing, panel and theme colour selection, XDG paths, the
+  inotify hook, single-instance `flock` and locale detection now come from the
+  shared `tray-common` crate instead of local copies. The icon colour and the
+  watched directories are unchanged; `--help` still matches 0.1.4 in Russian
+  and English locales.
+- XDG data lookup now falls back to `$XDG_DATA_HOME` (`~/.local/share`) when
+  the variable is unset, and includes the default `/usr/local/share` in
+  addition to `$XDG_DATA_DIRS` and `/usr/share`.
+
+### Removed
+
+- `src/theme_watch.rs` and the local theme, QSS, locale and lock code.
+- The direct `libc` dependency: `flock` moved to `tray-common`.
+
+### Build
+
+- `tray-common 0.1.0` comes from crates.io; `Cargo.lock` records its source
+  and checksum. The AUR build fetches it with Cargo, so no separate
+  `tray-common` package is needed.
+
 ## [0.1.4] - 2026-12-02
 
 ### Added

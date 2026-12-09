@@ -55,6 +55,16 @@ pub enum ColorMode {
     Fixed,
 }
 
+impl From<ColorMode> for tray_common::ColorMode {
+    fn from(mode: ColorMode) -> Self {
+        match mode {
+            ColorMode::Theme => Self::Theme,
+            ColorMode::Auto => Self::Auto,
+            ColorMode::Fixed => Self::Fixed,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
     pub format: String,
@@ -143,53 +153,23 @@ struct TooltipPatch {
     template: Option<String>,
 }
 
-fn config_home() -> Option<PathBuf> {
-    let base = std::env::var("XDG_CONFIG_HOME")
-        .ok()
-        .filter(|p| !p.is_empty())
-        .or_else(|| std::env::var("HOME").ok().map(|h| format!("{h}/.config")))?;
-    Some(PathBuf::from(base))
-}
-
-/// Первый существующий файл из `XDG_CONFIG_DIRS` (по умолчанию `/etc/xdg`).
-fn system_path() -> Option<PathBuf> {
-    let dirs: Vec<PathBuf> = match std::env::var("XDG_CONFIG_DIRS") {
-        Ok(v) => v
-            .split(':')
-            .filter(|p| !p.is_empty())
-            .map(PathBuf::from)
-            .collect(),
-        Err(_) => Vec::new(),
-    };
-    let dirs = if dirs.is_empty() {
-        vec![PathBuf::from("/etc/xdg")]
-    } else {
-        dirs
-    };
-    dirs.into_iter()
-        .map(|d| d.join("kb-indicator-rs/config.toml"))
-        .find(|p| p.is_file())
-}
-
-fn user_path() -> Option<PathBuf> {
-    config_home().map(|b| b.join("kb-indicator-rs/config.toml"))
-}
+const APP: &str = "kb-indicator-rs";
 
 pub fn load() -> Config {
+    let xdg = tray_common::Xdg::from_env();
     let mut cfg = Config::default();
-    if let Some(path) = system_path() {
+    if let Some(path) = xdg.system_config(APP, "config.toml") {
         match read_patch(&path) {
             Ok(Some((p, t))) => apply(&mut cfg, p, t),
             Ok(None) => {}
             Err(e) => warn!("{}: {:#}", path.display(), e),
         }
     }
-    if let Some(path) = user_path() {
-        match read_patch(&path) {
-            Ok(Some((p, t))) => apply(&mut cfg, p, t),
-            Ok(None) => info!("User config not found: {}", path.display()),
-            Err(e) => warn!("{}: {:#}", path.display(), e),
-        }
+    let path = xdg.user_config(APP, "config.toml");
+    match read_patch(&path) {
+        Ok(Some((p, t))) => apply(&mut cfg, p, t),
+        Ok(None) => info!("User config not found: {}", path.display()),
+        Err(e) => warn!("{}: {:#}", path.display(), e),
     }
     cfg
 }
@@ -280,8 +260,8 @@ fn apply(cfg: &mut Config, p: Patch, theme_recheck: Option<bool>) {
             // Неверное значение не должно стирать цвет, заданный системным слоем.
             if v.trim().eq_ignore_ascii_case("transparent") {
                 cfg.icon.background = None;
-            } else if let Some(rgb) = parse_hex_color(&v) {
-                cfg.icon.background = Some(rgb);
+            } else if let Some(rgb) = tray_common::Rgb::parse_hex(&v) {
+                cfg.icon.background = Some(rgb.into());
             } else {
                 warn!(
                     "[icon] background = {:?}: ожидается \"transparent\" или #rrggbb",
@@ -303,8 +283,8 @@ fn apply(cfg: &mut Config, p: Patch, theme_recheck: Option<bool>) {
             };
         }
         if let Some(v) = c.fg {
-            match parse_hex_color(&v) {
-                Some(rgb) => cfg.color.fg = rgb,
+            match tray_common::Rgb::parse_hex(&v) {
+                Some(rgb) => cfg.color.fg = rgb.into(),
                 None => warn!("[color] fg = {:?}: ожидается #rrggbb", v),
             }
         }
@@ -331,33 +311,7 @@ fn apply(cfg: &mut Config, p: Patch, theme_recheck: Option<bool>) {
 /// Путь из конфига: `~/…` раскрывается в домашний каталог. Иначе относительный
 /// путь указывал бы в каталог запуска, а не туда, где его указали.
 fn expand_home(v: &str) -> PathBuf {
-    let v = v.trim();
-    match v.strip_prefix("~/") {
-        Some(rest) => match std::env::var_os("HOME") {
-            Some(home) => PathBuf::from(home).join(rest),
-            None => PathBuf::from(v),
-        },
-        None => PathBuf::from(v),
-    }
-}
-
-fn parse_hex_color(v: &str) -> Option<(u8, u8, u8)> {
-    let hex = v.trim().strip_prefix('#')?;
-    if hex.len() == 3 {
-        let mut out = [0u8; 3];
-        for (i, c) in hex.chars().enumerate() {
-            let d = c.to_digit(16)? as u8;
-            out[i] = d * 17;
-        }
-        return Some((out[0], out[1], out[2]));
-    }
-    if hex.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-    Some((r, g, b))
+    tray_common::Xdg::from_env().expand_home(v)
 }
 
 impl Config {

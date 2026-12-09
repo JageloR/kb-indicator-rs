@@ -22,6 +22,8 @@ them are described in [docs/DESIGN.md](docs/DESIGN.md).
 
 - Rust 1.88+ (`rust-version` in `Cargo.toml`); building needs only the
   toolchain.
+- `tray-common 0.1.0` is fetched from crates.io by Cargo; no separate system
+  package is needed.
 - A Wayland session with `wl_seat`/`wl_keyboard` and StatusNotifier
   (tray host: `lxqt-panel`, `waybar`, etc.).
 - Libraries: `libxkbcommon` (with Wayland support), `libwayland-client`
@@ -69,9 +71,9 @@ palette.
 
 The active theme is the `theme=<Name>` key in the `[General]` section of
 `~/.config/lxqt/lxqt.conf`. The theme itself is looked up in XDG data
-directories: `~/.local/share/lxqt/themes/<Name>/` and
-`…/usr/share/lxqt/themes/<Name>/` (same order as `LXQtThemeData::findTheme`
-in liblxqt).
+directories: `$XDG_DATA_HOME/lxqt/themes/<Name>/`, each
+`$XDG_DATA_DIRS/lxqt/themes/<Name>/`, then `/usr/local/share` and
+`/usr/share` (same order as `LXQtThemeData::findTheme` in liblxqt).
 
 > If the font color cannot be determined, a fallback is used: the panel
 > background (`background-color` from `[panel1]` in `panel.conf`, then the
@@ -176,7 +178,8 @@ The package installs the binary to `/usr/bin`, autostart to
 `config.toml` itself: the built-in values match the example, and a user config
 in `~/.config/kb-indicator-rs/config.toml` overrides only the keys it sets.
 `README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md` and `DESIGN.md`
-are installed under `/usr/share/doc/kb-indicator-rs/`.
+are installed under `/usr/share/doc/kb-indicator-rs/`. The build fetches
+`tray-common` from crates.io via Cargo; it is not an AUR dependency.
 
 ## Running
 
@@ -189,19 +192,26 @@ kb-indicator-rs --help
 ## Code layout
 
 * `src/main.rs` — `ksni` tray, `wl_seat`/`wl_keyboard` + xkbcommon, icon
-  rendering, single instance (`flock`).
+  rendering.
 * `src/config.rs` — reading and merging `config.toml` (XDG), value validation.
-* `src/theme_watch.rs` — inotify hook for the theme files.
+* `tray-common` — shared QSS/palette parsing, panel and theme colour choice,
+  XDG paths, inotify hook, single-instance `flock` and locale detection. The
+  same crate is used by `tray-idle-inhibitor`.
 
 ## What has been verified
 
-* `cargo test` — 19 tests (config merging, the example config matching the
+* `cargo test` — 14 tests (config merging, the example config matching the
   defaults, the legacy `theme_refresh_secs` key being ignored, layout aliases,
-  colors, BOM, QSS parsing without breaking UTF-8, fitting long text into the
-  icon, the inotify theme hook, localized help selection, single instance and
-  failure on an unavailable lock file).
-* `cargo clippy --all-targets` — no warnings, `cargo fmt --check` — clean.
-* The tray icon and active-theme color were verified in a live LXQt session
+  colours, BOM, fitting long text into the icon).
+* `tray-common` — 36 unit tests for QSS/palette parsing, theme colour
+  precedence, XDG paths, the inotify hook, `flock` and locale detection.
+* `cargo clippy --all-targets -- -D warnings` — no warnings,
+  `cargo fmt --check` — clean.
+* `--help` of the 0.1.4 and 0.1.5 binaries matched in four locales.
+* The 0.1.4 theme code and the new `tray-common` implementation were compared
+  on synthetic LXQt themes: icon colour, panel background and watched
+  directories matched.
+* The tray icon and active-theme colour were verified in a live LXQt session
   (`docs/screenshot.png`).
 
 ## AI assistance

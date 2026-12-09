@@ -854,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "kb-indicator-rs"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -862,12 +862,12 @@ dependencies = [
  "image",
  "imageproc",
  "ksni",
- "libc",
  "serde",
  "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
+ "tray-common",
  "wayland-client",
  "xkbcommon",
 ]
@@ -1933,6 +1933,15 @@ dependencies = [
  "thread_local",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "tray-common"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9bbc4e8a4867dee0f812dd6fcb2ccf02b2f04dc3b452239dfe69f30233223339"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

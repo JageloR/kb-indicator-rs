@@ -20,6 +20,8 @@
 ## Требования
 
 - Rust 1.88+ (`rust-version` в `Cargo.toml`), для сборки — только toolchain.
+- `tray-common 0.1.0` скачивается Cargo с crates.io; отдельный системный
+  пакет не нужен.
 - Wayland-сессия с протоколами `wl_seat`/`wl_keyboard` и StatusNotifier
   (трей-хост: `lxqt-panel`, `waybar` и т.п.).
 - Библиотеки: `libxkbcommon` (с поддержкой Wayland), `libwayland-client`
@@ -65,8 +67,9 @@
 
 Активная тема — ключ `theme=<Имя>` в секции `[General]` файла
 `~/.config/lxqt/lxqt.conf`. Сама тема ищется в каталогах данных XDG:
-`~/.local/share/lxqt/themes/<Имя>/` и `…/usr/share/lxqt/themes/<Имя>/`
-(порядок как в `LXQtThemeData::findTheme` из liblxqt).
+`$XDG_DATA_HOME/lxqt/themes/<Имя>/`, затем в каждом
+`$XDG_DATA_DIRS/lxqt/themes/<Имя>/`, затем в `/usr/local/share` и
+`/usr/share` (порядок как в `LXQtThemeData::findTheme` из liblxqt).
 
 > Если цвет шрифта не удаётся определить, используется резерв: фон панели
 > (`background-color` из `[panel1]` в `panel.conf`, затем палитра `window_color`)
@@ -170,7 +173,9 @@ yay -S kb-indicator-rs
 создаёт: встроенные значения совпадают с примером, а пользовательский конфиг в
 `~/.config/kb-indicator-rs/config.toml` переопределяет только указанные в нём
 ключи. Пакет также ставит `README.md`, `README.ru.md`, `CHANGELOG.md`,
-`CHANGELOG.ru.md` и `DESIGN.md` в `/usr/share/doc/kb-indicator-rs/`.
+`CHANGELOG.ru.md` и `DESIGN.md` в `/usr/share/doc/kb-indicator-rs/`. При
+сборке Cargo скачивает `tray-common` с crates.io; отдельной AUR-зависимости
+для него нет.
 
 ## Запуск
 
@@ -183,18 +188,25 @@ kb-indicator-rs --help
 ## Устройство кода
 
 * `src/main.rs` — трей `ksni`, `wl_seat`/`wl_keyboard` + xkbcommon, отрисовка
-  иконки, единственный экземпляр (`flock`).
+  иконки.
 * `src/config.rs` — чтение и слияние `config.toml` (XDG), проверка значений.
-* `src/theme_watch.rs` — inotify-хук на файлы темы.
+* `tray-common` — общий разбор QSS/палитры, выбор цвета темы и фона, XDG-пути,
+  inotify-хук, `flock` для единственного экземпляра и определение локали. Тот
+  же crate использует `tray-idle-inhibitor`.
 
 ## Что проверено
 
-* `cargo test` — 19 тестов (слияние конфига, совпадение примера конфига со
+* `cargo test` — 14 тестов (слияние конфига, совпадение примера конфига со
   значениями по умолчанию, игнорирование старого ключа `theme_refresh_secs`,
-  алиасы раскладок, цвета, BOM, разбор qss без порчи UTF-8, вписывание
-  длинного текста в иконку, inotify-хук темы, выбор языка справки, единственный
-  экземпляр и отказ при недоступном lock-файле).
-* `cargo clippy --all-targets` — без предупреждений, `cargo fmt --check` — чисто.
+  алиасы раскладок, цвета, BOM, вписывание длинного текста в иконку).
+* `tray-common` — 36 unit-тестов на разбор QSS/палитры, приоритет источников
+  цвета, XDG-пути, inotify-хук, `flock` и определение локали.
+* `cargo clippy --all-targets -- -D warnings` — без предупреждений,
+  `cargo fmt --check` — чисто.
+* `--help` бинарников 0.1.4 и 0.1.5 совпал в четырёх локалях.
+* Старый код темы 0.1.4 и новая реализация в `tray-common` сверены на
+  синтетических темах LXQt: цвет иконки, фон панели и наблюдаемые каталоги
+  совпали.
 * Иконка в трее и цвет из активной темы проверены на живой сессии LXQt
   (`docs/screenshot.png`).
 

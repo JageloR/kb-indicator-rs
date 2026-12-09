@@ -1,0 +1,43 @@
+# Local test package: builds the working tree, not a GitHub tag.
+# Run from this directory: makepkg -f --nodeps
+# This file is not the AUR recipe; packaging/arch/PKGBUILD stays the release one.
+
+pkgname=kb-indicator-rs
+pkgver=0.1.5
+pkgrel=1
+pkgdesc="Keyboard layout indicator in the tray for Wayland (LXQt/labwc); индикатор раскладки клавиатуры в трее"
+arch=('x86_64')
+url="https://github.com/JageloR/kb-indicator-rs"
+license=('MIT')
+depends=('gcc-libs' 'libxkbcommon')
+optdepends=('ttf-dejavu: шрифт по умолчанию для иконки раскладки' 'fontconfig: поиск шрифта по font.family через fc-match')
+makedepends=('cargo')
+install=../arch/kb-indicator-rs.install
+source=()
+sha256sums=()
+
+prepare() {
+  cd "${startdir}/../.."
+  cargo fetch --locked
+}
+
+build() {
+  cd "${startdir}/../.."
+  # Local test package: reuse the normal release build instead of forcing a
+  # full rebuild with makepkg's native-CPU RUSTFLAGS.
+  RUSTFLAGS="" cargo build --release --locked --offline
+}
+
+package() {
+  local root="${startdir}/../.."
+  install -Dm755 "${root}/target/release/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
+  # Пример конфига — не файл пакета: существующий не конфликтует при обновлении.
+  install -Dm644 "${root}/config.toml" "${pkgdir}/etc/xdg/${pkgname}/config.toml.example"
+  install -Dm644 "${root}/${pkgname}.desktop" "${pkgdir}/etc/xdg/autostart/${pkgname}.desktop"
+  install -Dm644 "${root}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${root}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 "${root}/README.ru.md" "${pkgdir}/usr/share/doc/${pkgname}/README.ru.md"
+  install -Dm644 "${root}/CHANGELOG.md" "${pkgdir}/usr/share/doc/${pkgname}/CHANGELOG.md"
+  install -Dm644 "${root}/CHANGELOG.ru.md" "${pkgdir}/usr/share/doc/${pkgname}/CHANGELOG.ru.md"
+  install -Dm644 "${root}/docs/DESIGN.md" "${pkgdir}/usr/share/doc/${pkgname}/DESIGN.md"
+}
