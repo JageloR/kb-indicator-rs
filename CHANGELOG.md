@@ -7,6 +7,13 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-10
+
+### Changed
+
+- `tray-common 0.1.1` from crates.io. The release fixes the package contents
+  of the shared crate; there are no functional changes in the indicator.
+
 ## [0.1.5] - 2026-12-09
 
 ### Changed

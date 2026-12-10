@@ -1,6 +1,6 @@
 [package]
 name = "kb-indicator-rs"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 rust-version = "1.88"
 description = "Индикатор текущей раскладки клавиатуры в системном трее Wayland (LXQt, labwc)"
@@ -10,7 +10,7 @@ keywords = ["keyboard", "layout", "tray", "wayland", "lxqt"]
 categories = ["gui"]
 
 [dependencies]
-tray-common = "0.1.0"
+tray-common = "0.1.1"
 ksni = { version = "0.3", default-features = false, features = ["async-io"] }
 xkbcommon = { version = "0.9", features = ["wayland"] }
 tokio = { version = "1", features = ["rt", "macros", "sync", "signal", "time"] }

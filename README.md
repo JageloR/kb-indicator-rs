@@ -22,7 +22,7 @@ them are described in [docs/DESIGN.md](docs/DESIGN.md).
 
 - Rust 1.88+ (`rust-version` in `Cargo.toml`); building needs only the
   toolchain.
-- `tray-common 0.1.0` is fetched from crates.io by Cargo; no separate system
+- `tray-common 0.1.1` is fetched from crates.io by Cargo; no separate system
   package is needed.
 - A Wayland session with `wl_seat`/`wl_keyboard` and StatusNotifier
   (tray host: `lxqt-panel`, `waybar`, etc.).

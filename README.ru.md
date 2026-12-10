@@ -20,7 +20,7 @@
 ## Требования
 
 - Rust 1.88+ (`rust-version` в `Cargo.toml`), для сборки — только toolchain.
-- `tray-common 0.1.0` скачивается Cargo с crates.io; отдельный системный
+- `tray-common 0.1.1` скачивается Cargo с crates.io; отдельный системный
   пакет не нужен.
 - Wayland-сессия с протоколами `wl_seat`/`wl_keyboard` и StatusNotifier
   (трей-хост: `lxqt-panel`, `waybar` и т.п.).

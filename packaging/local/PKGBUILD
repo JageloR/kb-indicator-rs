@@ -3,7 +3,7 @@
 # This file is not the AUR recipe; packaging/arch/PKGBUILD stays the release one.
 
 pkgname=kb-indicator-rs
-pkgver=0.1.5
+pkgver=0.1.6
 pkgrel=1
 pkgdesc="Keyboard layout indicator in the tray for Wayland (LXQt/labwc); индикатор раскладки клавиатуры в трее"
 arch=('x86_64')
