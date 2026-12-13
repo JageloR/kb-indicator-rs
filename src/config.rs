@@ -98,7 +98,7 @@ impl Default for Config {
                 aliases: HashMap::new(),
             },
             tooltip: Tooltip {
-                template: "Раскладка: {layout}".into(),
+                template: "Layout: {layout}".into(),
             },
             theme_recheck: false,
         }
@@ -503,6 +503,6 @@ mod tests {
         .unwrap();
         apply(&mut cfg, patch, None);
         assert_eq!(cfg.layout_text("us", |s| s.to_uppercase()), "EN/us");
-        assert_eq!(cfg.tooltip_text("us"), "Раскладка: EN/us");
+        assert_eq!(cfg.tooltip_text("us"), "Layout: EN/us");
     }
 }

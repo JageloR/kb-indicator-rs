@@ -8,7 +8,7 @@
 Документация: эта страница по-русски, основная — [README.md](README.md).
 `--help` печатает русскую справку при русской локали (`LANGUAGE`, `LC_ALL`,
 `LC_MESSAGES`, `LANG`), иначе английскую. Подсказка трея по умолчанию на
-русском, меняется через `tooltip.template`. Устройство и причины решений —
+английском (`Layout: {layout}`), меняется через `tooltip.template`. Устройство и причины решений —
 в [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Возможности
@@ -137,7 +137,7 @@ kill -HUP "$(pidof kb-indicator-rs)"
 | `color.fg` | `"#ffffff"` | Цвет текста для `mode = "fixed"` (`#rrggbb` или `#rgb`). |
 | `layout.format` | `"{short}"` | Шаблон текста: `{short}` — короткое имя, `{full}` — имя из xkb. |
 | `layout.aliases` | — | Таблица замен: ключ — имя раскладки (`"Russian"`, `"English (US)"`) или её короткое имя (`"RU"`), регистр не важен. |
-| `tooltip.template` | `"Раскладка: {layout}"` | Подсказка; `{layout}` — текст из `layout.format`. |
+| `tooltip.template` | `"Layout: {layout}"` | Подсказка; `{layout}` — текст из `layout.format`. |
 
 ## Сборка
 

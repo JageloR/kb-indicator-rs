@@ -7,8 +7,8 @@ English | [Русский](README.ru.md)
 
 Documentation: this page is the primary one; the Russian version is
 [README.ru.md](README.ru.md). `--help` is localized: Russian for Russian
-locales, English otherwise. The default tray tooltip is Russian and can be
-changed with `tooltip.template`. The design decisions and the reasons behind
+locales, English otherwise. The default tray tooltip is English
+(`Layout: {layout}`) and can be changed with `tooltip.template`. The design decisions and the reasons behind
 them are described in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Features
@@ -142,7 +142,7 @@ Keys:
 | `color.fg` | `"#ffffff"` | Text color for `mode = "fixed"` (`#rrggbb` or `#rgb`). |
 | `layout.format` | `"{short}"` | Text template: `{short}` — short name, `{full}` — xkb name. |
 | `layout.aliases` | — | Replacement table: key is the layout name (`"Russian"`, `"English (US)"`) or its short name (`"RU"`); case-insensitive. |
-| `tooltip.template` | `"Раскладка: {layout}"` | Tooltip; `{layout}` — the text from `layout.format`. |
+| `tooltip.template` | `"Layout: {layout}"` | Tooltip; `{layout}` — the text from `layout.format`. |
 
 ## Building
 

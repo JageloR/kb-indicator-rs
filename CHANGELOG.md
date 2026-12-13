@@ -7,6 +7,11 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+### Changed
+
+- The default tray tooltip is now English (`Layout: {layout}`) instead of
+  Russian; it is still configurable with `tooltip.template`.
+
 ## [0.1.6] - 2026-12-10
 
 ### Changed

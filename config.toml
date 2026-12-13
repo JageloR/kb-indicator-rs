@@ -42,4 +42,4 @@ format = "{short}"
 
 [tooltip]
 # Tooltip text; {layout} is replaced with the value from [layout].
-template = "Раскладка: {layout}"
+template = "Layout: {layout}"
