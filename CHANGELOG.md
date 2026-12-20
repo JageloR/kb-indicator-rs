@@ -7,6 +7,15 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-20
+
+### Changed
+
+- `tray-common 0.1.2` from crates.io: safer lock-file opening, current-user
+  panel detection with swaybar preference, and text colour chosen by the
+  greater WCAG contrast.
+- README and `docs/DESIGN.md` describe the contrast-based colour fallback.
+
 ## [0.1.7] - 2026-12-20
 
 ### Changed
