@@ -43,6 +43,11 @@ items.
 ## Limitations
 
 - Wayland only: X11 sessions are not supported (`wl_seat`/`wl_keyboard`).
+- Keyboard-layout updates rely on wlroots behaviour: `labwc` and `sway` send
+  `wl_keyboard.keymap`/`modifiers` to a connected keyboard even when no surface
+  has focus. This is an implementation choice of the compositor, not a Wayland
+  protocol guarantee; GNOME/Mutter and other compositors that deliver input
+  state only to focused surfaces need a compositor-specific backend.
 - The icon appears only when the panel provides a StatusNotifier host.
 - `kb-indicator-rs.desktop` contains `OnlyShowIn=LXQt;`, so XDG autostart is
   intended for LXQt; on labwc/Waybar, start the program from the compositor
@@ -50,7 +55,12 @@ items.
 - Theme colors are read for LXQt (QSS and palette), Waybar and swaybar; other
   panels can use `color.mode = "auto"` or `"fixed"`.
 - Layout names come from xkb; for unknown layouts the short name is the first
-  two letters, overridable via `layout.aliases`.
+  two letters, overridable via `layout.aliases`. With
+  `<layoutScope>window</layoutScope>` in labwc the indicator follows the focused
+  window's layout; with the default desktop scope it follows the session-wide
+  layout. A `keymap` reload or a reordered layout list is handled when the
+  compositor broadcasts the new `keymap`; the initially reported layout is the
+  group 0 / default layout until the first `Modifiers` event arrives.
 - The config is read once at startup; the panel theme is re-read on file
   changes (inotify) and on `SIGHUP`.
 

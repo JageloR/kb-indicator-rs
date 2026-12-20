@@ -7,10 +7,15 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-20
+
 ### Changed
 
 - The default tray tooltip is now English (`Layout: {layout}`) instead of
   Russian; it is still configurable with `tooltip.template`.
+- README and `docs/DESIGN.md` document that layout updates rely on wlroots
+  broadcasting `wl_keyboard.keymap`/`modifiers` without focus, and describe
+  the initial group-0 limitation, keymap reloads and `layoutScope=window`.
 
 ## [0.1.6] - 2026-12-10
 
