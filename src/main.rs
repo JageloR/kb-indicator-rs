@@ -335,6 +335,24 @@ impl Dispatch<wl_seat::WlSeat, ()> for WaylandState {
     }
 }
 
+/// Опубликовать текущую эффективную раскладку, если она изменилась.
+/// Вызывается и после `Keymap` (группа 0 нового keymap), и после `Modifiers`.
+fn publish_layout(state: &mut WaylandState) {
+    let (Some(xkb_state), Some(keymap)) = (&state.xkb_state, &state.keymap) else {
+        return;
+    };
+    let idx = xkb_state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE);
+    let layout_name = keymap.layout_get_name(idx).to_string();
+    if layout_name != state.current_layout {
+        info!("Layout changed to: {}", layout_name);
+        state.current_layout = layout_name.clone();
+        // try_send работает из синхронного контекста.
+        if let Err(e) = state.layout_sender.try_send(layout_name) {
+            warn!("Failed to queue layout update: {}", e);
+        }
+    }
+}
+
 impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandState {
     fn event(
         state: &mut Self,
@@ -363,6 +381,7 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandState {
                             state.xkb_state = Some(xkb::State::new(&keymap));
                             state.keymap = Some(keymap);
                             info!("Keymap successfully initialized");
+                            publish_layout(state);
                         }
                         Ok(None) => warn!("xkbcommon returned None for keymap (parse failed)"),
                         Err(e) => warn!("Failed to read keymap from fd: {}", e),
@@ -376,25 +395,10 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandState {
                 group,
                 ..
             } => {
-                if let Some(ref mut xkb_state) = state.xkb_state {
+                if let Some(xkb_state) = state.xkb_state.as_mut() {
                     xkb_state.update_mask(mods_depressed, mods_latched, mods_locked, 0, 0, group);
-
-                    let idx = xkb_state.serialize_layout(xkb::STATE_LAYOUT_EFFECTIVE);
-                    let layout_name = state
-                        .keymap
-                        .as_ref()
-                        .map(|km| km.layout_get_name(idx).to_string())
-                        .unwrap_or_else(|| "unknown".to_string());
-
-                    if layout_name != state.current_layout {
-                        info!("Layout changed to: {}", layout_name);
-                        state.current_layout = layout_name.clone();
-                        // try_send работает из синхронного контекста.
-                        if let Err(e) = state.layout_sender.try_send(layout_name) {
-                            warn!("Failed to queue layout update: {}", e);
-                        }
-                    }
                 }
+                publish_layout(state);
             }
             _ => {}
         }
@@ -491,12 +495,16 @@ async fn main() -> Result<()> {
     // перечитывания. Таймера нет, поэтому иконка и реальный цвет не расходятся.
     let (theme_tx, mut theme_rx) = mpsc::channel::<()>(8);
     let watch_theme = theme.clone();
-    let _theme_watcher = match tray_common::watch::spawn(move || watch_theme.watch_dirs(), {
-        let tx = theme_tx.clone();
-        move || {
-            let _ = tx.try_send(());
-        }
-    }) {
+    let _theme_watcher = match tray_common::watch::spawn_with_health(
+        move || watch_theme.watch_dirs(),
+        {
+            let tx = theme_tx.clone();
+            move || {
+                let _ = tx.try_send(());
+            }
+        },
+        |error| warn!("наблюдение за темой: {error}"),
+    ) {
         Ok(watcher) => Some(watcher),
         Err(e) => {
             warn!(

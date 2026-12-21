@@ -7,6 +7,21 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-21
+
+### Added
+
+- After a `Keymap` event the group-0/default layout of the new keymap is
+  published immediately; `publish_layout` is shared by `Keymap` and
+  `Modifiers`.
+- Theme watch health errors are reported to stderr via
+  `tray_common::watch::spawn_with_health`.
+
+### Changed
+
+- `tray-common 0.1.3` from crates.io.
+- README and `docs/DESIGN.md` describe the immediate `Keymap` layout update.
+
 ## [0.1.8] - 2026-12-20
 
 ### Changed

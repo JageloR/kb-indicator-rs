@@ -22,7 +22,7 @@ them are described in [docs/DESIGN.md](docs/DESIGN.md).
 
 - Rust 1.88+ (`rust-version` in `Cargo.toml`); building needs only the
   toolchain.
-- `tray-common 0.1.2` is fetched from crates.io by Cargo; no separate system
+- `tray-common 0.1.3` is fetched from crates.io by Cargo; no separate system
   package is needed.
 - A Wayland session with `wl_seat`/`wl_keyboard` and StatusNotifier
   (tray host: `lxqt-panel`, `waybar`, etc.).
@@ -59,8 +59,9 @@ items.
   `<layoutScope>window</layoutScope>` in labwc the indicator follows the focused
   window's layout; with the default desktop scope it follows the session-wide
   layout. A `keymap` reload or a reordered layout list is handled when the
-  compositor broadcasts the new `keymap`; the initially reported layout is the
-  group 0 / default layout until the first `Modifiers` event arrives.
+  compositor broadcasts the new `keymap`: the xkb state is recreated from it
+  and the group-0/default layout is reported immediately, before the first
+  `Modifiers` event.
 - The config is read once at startup; the panel theme is re-read on file
   changes (inotify) and on `SIGHUP`.
 
