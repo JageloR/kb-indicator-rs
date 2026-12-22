@@ -62,6 +62,11 @@ items.
   compositor broadcasts the new `keymap`: the xkb state is recreated from it
   and the group-0/default layout is reported immediately, before the first
   `Modifiers` event.
+- When the Wayland connection is lost (for example during a labwc/sway
+  restart), the listener reconnects with a 1→60 s backoff instead of exiting.
+  While disconnected the tray shows the last known layout; until the first
+  keymap it shows `…`. The first `Keymap` after reconnect publishes group 0
+  immediately.
 - The config is read once at startup; the panel theme is re-read on file
   changes (inotify) and on `SIGHUP`.
 
@@ -211,10 +216,10 @@ kb-indicator-rs --help
 
 ## What has been verified
 
-* `cargo test` — 14 tests (config merging, the example config matching the
+* `cargo test` — 16 tests (config merging, the example config matching the
   defaults, the legacy `theme_refresh_secs` key being ignored, layout aliases,
-  colours, BOM, fitting long text into the icon).
-* `tray-common` — 36 unit tests for QSS/palette parsing, theme colour
+  colours, BOM, fitting long text into the icon, reconnect backoff).
+* `tray-common` — 40 unit tests for QSS/palette parsing, theme colour
   precedence, XDG paths, the inotify hook, `flock` and locale detection.
 * `cargo clippy --all-targets -- -D warnings` — no warnings,
   `cargo fmt --check` — clean.

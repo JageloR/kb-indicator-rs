@@ -7,6 +7,7 @@ use image::{ImageBuffer, Rgba, RgbaImage};
 use imageproc::drawing::{draw_text_mut, text_size};
 use ksni::{Tray, TrayMethods};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 use tray_common::Theme;
@@ -17,7 +18,7 @@ use wayland_client::{
 };
 use xkbcommon::xkb;
 
-const DEFAULT_LAYOUT: &str = "English (US)";
+const DEFAULT_LAYOUT: &str = "…";
 
 const USAGE_RU: &str = "\
 kb-indicator-rs — индикатор раскладки клавиатуры в системном трее (Wayland)
@@ -405,6 +406,44 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandState {
     }
 }
 
+/// Пауза перед следующей попыткой подключения.
+/// После долгой здоровой работы (>30 с) сбрасывается на 1 с: рестарт после
+/// часов uptime не должен ждать минуту. Чистая функция, покрытая тестами.
+fn retry_pause(backoff: &mut Duration, ran_for: Duration) -> Duration {
+    if ran_for > Duration::from_secs(30) {
+        *backoff = Duration::from_secs(1);
+    }
+    let pause = *backoff;
+    *backoff = (*backoff * 2).min(Duration::from_secs(60));
+    pause
+}
+
+/// Переподключение к композитору: рестарт labwc/sway рвёт соединение, индикатор
+/// не должен умирать вместе с ним. Отдельный poll-поток не нужен —
+/// `blocking_dispatch` сам возвращает ошибку при обрыве сокета.
+fn wayland_listener_with_retry(layout_sender: mpsc::Sender<String>) {
+    let mut backoff = Duration::from_secs(1);
+    loop {
+        // Получатель ушёл — приложение завершается, переподключаться некуда.
+        if layout_sender.is_closed() {
+            return;
+        }
+        let started = Instant::now();
+        match wayland_listener(layout_sender.clone()) {
+            Ok(()) => return,
+            Err(e) => {
+                let pause = retry_pause(&mut backoff, started.elapsed());
+                warn!(
+                    "Wayland: {e:#}; переподключение через {} с",
+                    pause.as_secs()
+                );
+                // В spawn_blocking: std::thread::sleep, не tokio::time::sleep.
+                std::thread::sleep(pause);
+            }
+        }
+    }
+}
+
 /// Синхронный блокирующий цикл — должен выполняться в отдельном потоке
 /// через `tokio::task::spawn_blocking`, иначе он заблокирует рантайм
 /// и задача обновления трея не получит управления.
@@ -535,9 +574,7 @@ async fn main() -> Result<()> {
     // КРИТИЧНО: блокирующий цикл Wayland выносим в отдельный поток,
     // чтобы он не голодал рантайм `current_thread`.
     let mut wayland_handle = tokio::task::spawn_blocking(move || {
-        if let Err(e) = wayland_listener(layout_tx) {
-            eprintln!("Wayland listener error: {}", e);
-        }
+        wayland_listener_with_retry(layout_tx);
     });
 
     let tray_handle = handle.clone();
@@ -563,7 +600,7 @@ async fn main() -> Result<()> {
     loop {
         tokio::select! {
             _ = &mut wayland_handle => {
-                warn!("Wayland listener task finished unexpectedly");
+                warn!("Wayland listener stopped");
                 break;
             }
             _ = tokio::signal::ctrl_c() => {
@@ -591,6 +628,28 @@ mod icon_tests {
         let id = db.faces().next()?.id;
         db.with_face_data(id, |data, _| FontArc::try_from_vec(data.to_vec()).ok())
             .flatten()
+    }
+
+    #[test]
+    fn healthy_run_resets_pause() {
+        let mut b = Duration::from_secs(32);
+        assert_eq!(
+            retry_pause(&mut b, Duration::from_secs(3600)),
+            Duration::from_secs(1)
+        );
+        assert_eq!(b, Duration::from_secs(2));
+    }
+
+    #[test]
+    fn quick_failures_double_up_to_cap() {
+        let mut b = Duration::from_secs(1);
+        let pauses: Vec<_> = (0..8)
+            .map(|_| retry_pause(&mut b, Duration::from_millis(10)))
+            .collect();
+        assert_eq!(
+            pauses,
+            [1, 2, 4, 8, 16, 32, 60, 60].map(Duration::from_secs)
+        );
     }
 
     #[test]

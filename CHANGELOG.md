@@ -7,6 +7,20 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-22
+
+### Added
+
+- Reconnect to the compositor after a Wayland disconnect (labwc/sway restart):
+  the blocking listener retries with a 1→60 s backoff, reset after more than
+  30 s of healthy work. The tray keeps the last known layout while disconnected
+  and updates on the first `Keymap`/`Modifiers` after reconnect.
+- CI verifies the declared MSRV (1.88) along with stable.
+
+### Changed
+
+- The initial pre-keymap placeholder is `…` instead of stating `English (US)`.
+
 ## [0.1.9] - 2026-12-21
 
 ### Added
