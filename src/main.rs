@@ -66,6 +66,9 @@ fn usage_text() -> &'static str {
 }
 
 fn layout_short_name(name: &str) -> String {
+    if name == DEFAULT_LAYOUT {
+        return name.into();
+    }
     let n = name.to_lowercase();
 
     // Прямое соответствие кодов
@@ -649,6 +652,15 @@ mod icon_tests {
         assert_eq!(
             pauses,
             [1, 2, 4, 8, 16, 32, 60, 60].map(Duration::from_secs)
+        );
+    }
+
+    #[test]
+    fn placeholder_is_kept_as_short_name() {
+        assert_eq!(layout_short_name(DEFAULT_LAYOUT), DEFAULT_LAYOUT);
+        assert_eq!(
+            config::Config::default().layout_text(DEFAULT_LAYOUT, layout_short_name),
+            DEFAULT_LAYOUT
         );
     }
 

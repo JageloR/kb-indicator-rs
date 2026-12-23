@@ -7,6 +7,13 @@ English | [Русский](CHANGELOG.ru.md)
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-23
+
+### Fixed
+
+- The initial placeholder `…` is kept as the short layout name instead of
+  being filtered to an empty string.
+
 ## [0.1.10] - 2026-12-22
 
 ### Added

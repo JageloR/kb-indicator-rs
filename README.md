@@ -216,9 +216,10 @@ kb-indicator-rs --help
 
 ## What has been verified
 
-* `cargo test` — 16 tests (config merging, the example config matching the
+* `cargo test` — 17 tests (config merging, the example config matching the
   defaults, the legacy `theme_refresh_secs` key being ignored, layout aliases,
-  colours, BOM, fitting long text into the icon, reconnect backoff).
+  colours, BOM, fitting long text into the icon, reconnect backoff, placeholder
+  rendering).
 * `tray-common` — 40 unit tests for QSS/palette parsing, theme colour
   precedence, XDG paths, the inotify hook, `flock` and locale detection.
 * `cargo clippy --all-targets -- -D warnings` — no warnings,
